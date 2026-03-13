@@ -13,12 +13,12 @@ namespace Auth.Domain.Entities
         /// <value>The user identifier.</value>
         public required ObjectId UserId { get; set; }
 
-        /// <summary>Gets or sets the token.</summary>
-        /// <value>The token.</value>
-        public required string Token { get; set; }
+        /// <summary>Gets or sets the refresh token.</summary>
+        /// <value>The refresh token.</value>
+        public required string RefreshToken { get; set; }
 
-        /// <summary>Gets or sets the expire at.</summary>
-        /// <value>The expire at.</value>
-        public DateTime ExpireAt { get; set; }
+        /// <summary>Gets or sets the refresh token expiration.</summary>
+        /// <value>The refresh token expiration.</value>
+        public DateTime RefreshTokenExpireAt { get; set; }
     }
 }

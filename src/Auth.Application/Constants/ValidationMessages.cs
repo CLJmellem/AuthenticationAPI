@@ -54,6 +54,8 @@ public static class ValidationMessages
     public const string RequiredConfirmPassword = "Need to confirm password";
     /// <summary>The required user identifier.</summary>
     public const string RequiredUserId = "User id is required";
-    
+    /// <summary>The required refresh token.</summary>
+    public const string RequiredRefreshToken = "Refresh token is required";
+
     #endregion Required / Empty
 }

@@ -6,6 +6,7 @@ using Auth.Domain.Interfaces;
 using MediatR;
 using Microsoft.Extensions.Configuration;
 using MongoDB.Bson;
+using System.Security.Cryptography;
 
 namespace Auth.Application.Commands.Login
 {
@@ -61,35 +62,49 @@ namespace Auth.Application.Commands.Login
                 if (!BCrypt.Net.BCrypt.EnhancedVerify(request.Password, user?.PasswordHash))
                     throw new InvalidUserDataException("Invalid password.");
 
-                (string token, DateTime expiration) = _tokenService.GenerateToken(user.Username, user.Role.ToString());
+                (string token, DateTime expiration) = _tokenService.GenerateToken(user.Id.ToString(), user.Username, user.Role.ToString());
 
-                await UpdateOrCreateTokenInDatabase(user.Id, token, expiration);
+                var (refreshToken, refreshExpiration) = await UpdateOrCreateTokenInDatabase(user.Id);
 
                 return new LoginUserCommandResponse()
                 {
                     Token = token,
-                    Expiration = expiration
+                    Expiration = expiration,
+                    RefreshToken = refreshToken,
+                    RefreshTokenExpiration = refreshExpiration
                 };
             }
         }
 
-        private async Task UpdateOrCreateTokenInDatabase(ObjectId userId, string token, DateTime expiration)
+        private async Task<(string refreshToken, DateTime refreshExpiration)> UpdateOrCreateTokenInDatabase(ObjectId userId)
         {
             var registeredToken = await _tokenRepository.GetOneAsync(t => t.UserId == userId);
 
-            var tokenDataEntity = new TokenDataEntity
-            {
-                UserId = userId,
-                Token = token,
-                ExpireAt = expiration,
-            };
+            // Keep the existing refresh token if it's still valid
+            if (registeredToken != null && registeredToken.RefreshTokenExpireAt > DateTime.UtcNow)
+                return (registeredToken.RefreshToken, registeredToken.RefreshTokenExpireAt);
+
+            // Generate a new refresh token and update the database
+            var newRefreshToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+            var newRefreshExpiration = DateTime.UtcNow.AddMinutes(double.Parse(_configuration["Jwt:RefreshExpiration"]!));
 
             if (registeredToken == null)
-                await _tokenRepository.CreateAsync(tokenDataEntity);
+            {
+                await _tokenRepository.CreateAsync(new TokenDataEntity
+                {
+                    UserId = userId,
+                    RefreshToken = newRefreshToken,
+                    RefreshTokenExpireAt = newRefreshExpiration
+                });
+            }
             else
             {
-                await _tokenRepository.UpdateAsync(tokenDataEntity);
+                registeredToken.RefreshToken = newRefreshToken;
+                registeredToken.RefreshTokenExpireAt = newRefreshExpiration;
+                await _tokenRepository.UpdateAsync(registeredToken);
             }
+
+            return (newRefreshToken, newRefreshExpiration);
         }
     }
 }

@@ -16,9 +16,8 @@ namespace Auth.Application.Commands.Token
         /// </summary>
         public TokenCommandValidator()
         {
-            RuleFor(x => x.UserId)
-                .NotEmpty().WithMessage(ValidationMessages.RequiredUserId)
-                .Must(value => BeAValidObjectId(value)).WithMessage(ValidationMessages.InvalidUserId);
+            RuleFor(x => x.RefreshToken)
+                .NotEmpty().WithMessage(ValidationMessages.RequiredRefreshToken);
         }
     }
 }

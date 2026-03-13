@@ -11,7 +11,7 @@ Bootstrapper.RegisterValidators(builder.Services);
 
 var app = builder.Build();
 
-// Middleware de tratamento de exceções
+// Handle Middleware exceptions
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // Configure the HTTP request pipeline.
@@ -23,6 +23,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
