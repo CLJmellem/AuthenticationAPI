@@ -1,10 +1,8 @@
-﻿using Auth.Application.Interfaces;
+using Auth.Application.Interfaces;
 using Auth.Domain.Command.Token;
-using Auth.Domain.Entities;
 using Auth.Domain.Exceptions;
 using Auth.Domain.Interfaces;
 using MediatR;
-using MongoDB.Bson;
 
 namespace Auth.Application.Commands.Token
 {
@@ -43,41 +41,28 @@ namespace Auth.Application.Commands.Token
         /// <returns>Response from the request</returns>
         public async Task<TokenCommandResponse> Handle(TokenCommand request, CancellationToken cancellationToken)
         {
-            var user = await _userRepository.GetByIdAsync(ObjectId.Parse(request.UserId));
+            // Try to find the token record by the provided refresh token
+            var tokenRecord = await _tokenRepository.GetOneAsync(t => t.RefreshToken == request.RefreshToken);
+
+            if (tokenRecord == null)
+                throw new InvalidUserDataException("Invalid refresh token.");
+
+            if (tokenRecord.RefreshTokenExpireAt < DateTime.UtcNow)
+                throw new InvalidUserDataException("Refresh token has expired.");
+
+            var user = await _userRepository.GetByIdAsync(tokenRecord.UserId);
 
             if (user == null)
                 throw new UserNotFoundException("User not found.");
-            else
+
+            // Generate a new access token using the token creation service
+            (string accessToken, DateTime accessExpiration) = _tokenCreationService.GenerateToken(user.Id.ToString(), user.Username, user.Role.ToString());
+
+            return new TokenCommandResponse
             {
-                (string token, DateTime expiration) = _tokenCreationService.GenerateToken(user.Username, user.Role.ToString());
-
-                await UpdateOrCreateTokenInDatabase(user.Id, token, expiration);
-
-                return new TokenCommandResponse { ExpireAt = expiration, Token = token };
-            }
-        }
-
-        private async Task UpdateOrCreateTokenInDatabase(ObjectId userId, string token, DateTime expiration)
-        {
-            var registeredToken = await _tokenRepository.GetOneAsync(t => t.UserId == userId);
-
-            if (registeredToken == null)
-            {
-                var tokenDataEntity = new TokenDataEntity
-                {
-                    UserId = userId,
-                    Token = token,
-                    ExpireAt = expiration,
-                };
-                await _tokenRepository.CreateAsync(tokenDataEntity);
-            }
-            else
-            {
-                registeredToken.ExpireAt = expiration;
-                registeredToken.Token = token;
-
-                await _tokenRepository.UpdateAsync(registeredToken);
-            }
+                Token = accessToken,
+                ExpireAt = accessExpiration
+            };
         }
     }
 }

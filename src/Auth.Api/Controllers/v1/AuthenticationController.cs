@@ -8,7 +8,9 @@ using Auth.Domain.Command.Logout;
 using Auth.Domain.Commands.Register;
 using AutoMapper;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Auth.Api.Controllers.v1
 {
@@ -80,30 +82,32 @@ namespace Auth.Api.Controllers.v1
             return Ok(response);
         }
 
-        /// <summary>Refreshes the token.</summary>
-        /// <param name="userId">The user identifier.</param>
+        /// <summary>Refresh the token.</summary>
+        /// <param name="request">The request.</param>
         /// <returns></returns>
-        [HttpPost("Token/{userId}")]
+        [HttpPost("refresh")]
         [ProducesResponseType(typeof(TokenResponseDTO), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<ActionResult<TokenResponseDTO>> TokenRefresh([FromRoute] string userId)
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<TokenResponseDTO>> TokenRefresh([FromBody] RefreshTokenRequestDTO request)
         {
-            var command = new TokenCommand( userId );
+            var command = new TokenCommand(request.RefreshToken);
 
-            var response = _mapper.Map<TokenResponseDTO>(await _mediator.Send(command)); 
-            
+            var response = _mapper.Map<TokenResponseDTO>(await _mediator.Send(command));
+
             return Ok(response);
         }
 
-        /// <summary>Logouts the user.</summary>
-        /// <param name="userId">The user identifier.</param>
+        /// <summary>Logouts this instance.</summary>
         /// <returns></returns>
-        [HttpDelete("logout/{userId}")]
+        [HttpDelete("logout")]
+        [Authorize]
         [ProducesResponseType(typeof(LogoutResponseDTO), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status400BadRequest)]
-        public async Task<ActionResult<LogoutResponseDTO>> Logout([FromRoute] string userId)
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<ActionResult<LogoutResponseDTO>> Logout()
         {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
             var command = new LogoutUserCommand(userId);
 
             var response = _mapper.Map<LogoutResponseDTO>(await _mediator.Send(command));

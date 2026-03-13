@@ -13,13 +13,16 @@ namespace Auth.Infrastructure.Services
     public class TokenCreationService(IConfiguration configuration) : ITokenCreationService
     {
         /// <summary>Generates the token.</summary>
+        /// <param name="userId">The user identifier.</param>
         /// <param name="username">The username.</param>
+        /// <param name="role">The role.</param>
         /// <returns></returns>
-        public Tuple<string, DateTime> GenerateToken(string username, string role)
+        public Tuple<string, DateTime> GenerateToken(string userId, string username, string role)
         {
             // Key-value pair that states a fact about the user.
             var claims = new List<Claim>
                 {
+                    new Claim(ClaimTypes.NameIdentifier, userId),
                     new Claim(ClaimTypes.Name, username),
                     new Claim(ClaimTypes.Role, role)
                 };
